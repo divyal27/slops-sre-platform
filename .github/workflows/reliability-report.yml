@@ -1,0 +1,74 @@
+name: Weekly SLO Reliability Report
+
+on:
+  schedule:
+    # Every Monday at 09:00 UTC
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+    # Manual trigger for testing
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GRAFANA_URL: ${{ secrets.GRAFANA_URL }}
+  GRAFANA_API_TOKEN: ${{ secrets.GRAFANA_API_TOKEN }}
+  SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+  DASHBOARD_UID: slo-compliance
+
+jobs:
+  generate-report:
+    name: Generate SLO Compliance Report
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests
+
+      - name: Generate SLO report
+        id: report
+        env:
+          GRAFANA_URL: ${{ secrets.GRAFANA_URL }}
+          GRAFANA_API_TOKEN: ${{ secrets.GRAFANA_API_TOKEN }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          mkdir -p reports
+          REPORT_FILE="reports/slo-report-$(date +%Y-%m-%d).md"
+          python scripts/slack-digest.py \
+            --grafana-url "$GRAFANA_URL" \
+            --grafana-token "$GRAFANA_API_TOKEN" \
+            --slack-webhook "$SLACK_WEBHOOK_URL" \
+            --dashboard-uid "$DASHBOARD_UID" \
+            --output-markdown "$REPORT_FILE"
+          echo "report_file=$REPORT_FILE" >> $GITHUB_OUTPUT
+
+      - name: Upload report as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: slo-report-weekly
+          path: ${{ steps.report.outputs.report_file }}
+          retention-days: 90
+
+      - name: Attach report to Release
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ github.event.release.upload_url }}
+          asset_path: ${{ steps.report.outputs.report_file }}
+          asset_name: slo-compliance-report.md
+          asset_content_type: text/markdown

@@ -1,0 +1,223 @@
+# =============================================================================
+# Prometheus Recording Rules — SLO / SLI Framework
+# Generated via Sloth; compatible with OpenSLO v1 spec
+# =============================================================================
+
+groups:
+  # ---------------------------------------------------------------------------
+  # SLI: Request Success Rate (Nginx)
+  # ---------------------------------------------------------------------------
+  - name: sli_nginx_success_rate
+    interval: 30s
+    rules:
+      - record: sli:nginx_request_success_rate:ratio_rate5m
+        expr: |
+          (
+            sum(rate(nginx_http_requests_total{status!~"5.."}[5m]))
+            /
+            sum(rate(nginx_http_requests_total[5m]))
+          )
+      - record: sli:nginx_request_success_rate:ratio_rate30m
+        expr: |
+          (
+            sum(rate(nginx_http_requests_total{status!~"5.."}[30m]))
+            /
+            sum(rate(nginx_http_requests_total[30m]))
+          )
+      - record: sli:nginx_request_success_rate:ratio_rate1h
+        expr: |
+          (
+            sum(rate(nginx_http_requests_total{status!~"5.."}[1h]))
+            /
+            sum(rate(nginx_http_requests_total[1h]))
+          )
+      - record: sli:nginx_request_success_rate:ratio_rate6h
+        expr: |
+          (
+            sum(rate(nginx_http_requests_total{status!~"5.."}[6h]))
+            /
+            sum(rate(nginx_http_requests_total[6h]))
+          )
+
+  # ---------------------------------------------------------------------------
+  # SLI: Request Success Rate (Node.js API)
+  # ---------------------------------------------------------------------------
+  - name: sli_nodejs_success_rate
+    interval: 30s
+    rules:
+      - record: sli:nodejs_request_success_rate:ratio_rate5m
+        expr: |
+          (
+            sum(rate(http_requests_total{status_code=~"2.."}[5m]))
+            /
+            sum(rate(http_requests_total[5m]))
+          )
+      - record: sli:nodejs_request_success_rate:ratio_rate30m
+        expr: |
+          (
+            sum(rate(http_requests_total{status_code=~"2.."}[30m]))
+            /
+            sum(rate(http_requests_total[30m]))
+          )
+      - record: sli:nodejs_request_success_rate:ratio_rate1h
+        expr: |
+          (
+            sum(rate(http_requests_total{status_code=~"2.."}[1h]))
+            /
+            sum(rate(http_requests_total[1h]))
+          )
+      - record: sli:nodejs_request_success_rate:ratio_rate6h
+        expr: |
+          (
+            sum(rate(http_requests_total{status_code=~"2.."}[6h]))
+            /
+            sum(rate(http_requests_total[6h]))
+          )
+
+  # ---------------------------------------------------------------------------
+  # SLI: p99 Latency (Nginx)
+  # ---------------------------------------------------------------------------
+  - name: sli_nginx_p99_latency
+    interval: 30s
+    rules:
+      - record: sli:nginx_p99_latency:milliseconds
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(nginx_http_request_duration_seconds_bucket[5m])) by (le)
+          ) * 1000
+
+  # ---------------------------------------------------------------------------
+  # SLI: p99 Latency (Node.js API)
+  # ---------------------------------------------------------------------------
+  - name: sli_nodejs_p99_latency
+    interval: 30s
+    rules:
+      - record: sli:nodejs_p99_latency:milliseconds
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le)
+          ) * 1000
+
+  # ---------------------------------------------------------------------------
+  # SLI: Postgres Availability
+  # ---------------------------------------------------------------------------
+  - name: sli_postgres_availability
+    interval: 30s
+    rules:
+      - record: sli:postgres_availability:ratio_rate5m
+        expr: |
+          (
+            sum(rate(pg_stat_database_tup_fetched[5m]) + rate(pg_stat_database_tup_inserted[5m]) + rate(pg_stat_database_tup_updated[5m]) + rate(pg_stat_database_tup_deleted[5m]))
+            /
+            (sum(rate(pg_stat_database_tup_fetched[5m]) + rate(pg_stat_database_tup_inserted[5m]) + rate(pg_stat_database_tup_updated[5m]) + rate(pg_stat_database_tup_deleted[5m])) + sum(rate(pg_stat_database_conflicts[5m])))
+          )
+
+  # ---------------------------------------------------------------------------
+  # Error Budget: Remaining Percentage
+  # Each SLO has a 30-day rolling window and a target ratio
+  # ---------------------------------------------------------------------------
+  - name: error_budget
+    interval: 60s
+    rules:
+      # Nginx Success Rate — SLO target: 99.9% (error budget = 0.1%)
+      - record: slo:nginx_request_success_rate:error_budget_remaining_ratio
+        expr: |
+          1 - (
+            (1 - sli:nginx_request_success_rate:ratio_rate30m)
+            / (1 - 0.999)
+          )
+        labels:
+          slo: nginx-request-success-rate
+          target: "99.9"
+
+      # Node.js Success Rate — SLO target: 99.95% (error budget = 0.05%)
+      - record: slo:nodejs_request_success_rate:error_budget_remaining_ratio
+        expr: |
+          1 - (
+            (1 - sli:nodejs_request_success_rate:ratio_rate30m)
+            / (1 - 0.9995)
+          )
+        labels:
+          slo: nodejs-request-success-rate
+          target: "99.95"
+
+      # Postgres Availability — SLO target: 99.99% (error budget = 0.01%)
+      - record: slo:postgres_availability:error_budget_remaining_ratio
+        expr: |
+          1 - (
+            (1 - sli:postgres_availability:ratio_rate5m)
+            / (1 - 0.9999)
+          )
+        labels:
+          slo: postgres-availability
+          target: "99.99"
+
+  # ---------------------------------------------------------------------------
+  # Error Budget: Absolute Remaining (in seconds per 30d window)
+  # 30 days = 2,592,000 seconds
+  # ---------------------------------------------------------------------------
+  - name: error_budget_absolute
+    interval: 60s
+    rules:
+      - record: slo:nginx_request_success_rate:error_budget_remaining_seconds
+        expr: |
+          slo:nginx_request_success_rate:error_budget_remaining_ratio
+          * 2592000
+
+      - record: slo:nodejs_request_success_rate:error_budget_remaining_seconds
+        expr: |
+          slo:nodejs_request_success_rate:error_budget_remaining_ratio
+          * 2592000
+
+      - record: slo:postgres_availability:error_budget_remaining_seconds
+        expr: |
+          slo:postgres_availability:error_budget_remaining_ratio
+          * 2592000
+
+  # ---------------------------------------------------------------------------
+  # Burn Rate: How fast is the error budget being consumed
+  # Burn rate = 1 means budget lasts exactly 30d.
+  # Burn rate = 2 means budget lasts 15d (2x consumption).
+  # ---------------------------------------------------------------------------
+  - name: burn_rate
+    interval: 60s
+    rules:
+      - record: slo:nginx_request_success_rate:burn_rate_5m
+        expr: |
+          (1 - sli:nginx_request_success_rate:ratio_rate5m)
+          / (1 - 0.999)
+
+      - record: slo:nginx_request_success_rate:burn_rate_30m
+        expr: |
+          (1 - sli:nginx_request_success_rate:ratio_rate30m)
+          / (1 - 0.999)
+
+      - record: slo:nginx_request_success_rate:burn_rate_1h
+        expr: |
+          (1 - sli:nginx_request_success_rate:ratio_rate1h)
+          / (1 - 0.999)
+
+      - record: slo:nginx_request_success_rate:burn_rate_6h
+        expr: |
+          (1 - sli:nginx_request_success_rate:ratio_rate6h)
+          / (1 - 0.999)
+
+      - record: slo:nodejs_request_success_rate:burn_rate_5m
+        expr: |
+          (1 - sli:nodejs_request_success_rate:ratio_rate5m)
+          / (1 - 0.9995)
+
+      - record: slo:nodejs_request_success_rate:burn_rate_30m
+        expr: |
+          (1 - sli:nodejs_request_success_rate:ratio_rate30m)
+          / (1 - 0.9995)
+
+      - record: slo:nodejs_request_success_rate:burn_rate_1h
+        expr: |
+          (1 - sli:nodejs_request_success_rate:ratio_rate1h)
+          / (1 - 0.9995)
+
+      - record: slo:nodejs_request_success_rate:burn_rate_6h
+        expr: |
+          (1 - sli:nodejs_request_success_rate:ratio_rate6h)
+          / (1 - 0.9995)

@@ -1,0 +1,124 @@
+{
+  "title": "SLO — Burn Rate Alerting",
+  "uid": "slo-burn-rate",
+  "version": 1,
+  "timezone": "utc",
+  "editable": true,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "title": "Multi-Window Burn Rate — Nginx 99.9%",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "slo:nginx_request_success_rate:burn_rate_5m", "legendFormat": "5m window" },
+        { "expr": "slo:nginx_request_success_rate:burn_rate_30m", "legendFormat": "30m window" },
+        { "expr": "slo:nginx_request_success_rate:burn_rate_1h", "legendFormat": "1h window" },
+        { "expr": "slo:nginx_request_success_rate:burn_rate_6h", "legendFormat": "6h window" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": 0 },
+              { "color": "yellow", "value": 2 },
+              { "color": "orange", "value": 6 },
+              { "color": "red", "value": 14.4 }
+            ]
+          },
+          "unit": "none",
+          "custom": { "lineWidth": 2 }
+        }
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom" }
+      }
+    },
+    {
+      "title": "Multi-Window Burn Rate — Node.js 99.95%",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "slo:nodejs_request_success_rate:burn_rate_5m", "legendFormat": "5m window" },
+        { "expr": "slo:nodejs_request_success_rate:burn_rate_30m", "legendFormat": "30m window" },
+        { "expr": "slo:nodejs_request_success_rate:burn_rate_1h", "legendFormat": "1h window" },
+        { "expr": "slo:nodejs_request_success_rate:burn_rate_6h", "legendFormat": "6h window" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": 0 },
+              { "color": "yellow", "value": 2 },
+              { "color": "orange", "value": 6 },
+              { "color": "red", "value": 14.4 }
+            ]
+          },
+          "unit": "none",
+          "custom": { "lineWidth": 2 }
+        }
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom" }
+      }
+    },
+    {
+      "title": "Burn Rate Heatmap — Nginx (5m intervals)",
+      "type": "heatmap",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "slo:nginx_request_success_rate:burn_rate_5m",
+          "legendFormat": "Burn Rate",
+          "format": "heatmap"
+        }
+      ],
+      "heatmap": {
+        "yBucketNumber": 10,
+        "yAxisMin": 0,
+        "yAxisMax": 20,
+        "reverseYBuckets": false,
+        "dataFormat": "timeseries"
+      }
+    },
+    {
+      "title": "Burn Rate Heatmap — Node.js (5m intervals)",
+      "type": "heatmap",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "expr": "slo:nodejs_request_success_rate:burn_rate_5m",
+          "legendFormat": "Burn Rate",
+          "format": "heatmap"
+        }
+      ],
+      "heatmap": {
+        "yBucketNumber": 10,
+        "yAxisMin": 0,
+        "yAxisMax": 20,
+        "reverseYBuckets": false,
+        "dataFormat": "timeseries"
+      }
+    },
+    {
+      "title": "Alerting Thresholds Reference",
+      "type": "table",
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 16 },
+      "targets": [],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {},
+            "renameByName": {}
+          }
+        }
+      ],
+      "description": "| Burn Rate | Window | Severity | Notification | Time to Exhaust |\n|-----------|--------|----------|-------------|-----------------|\n| > 14.4x   | 1h     | Critical | Page        | ~2 days         |\n| > 6x      | 6h     | Critical | Page        | ~8 days         |\n| > 2x      | 6h     | Warning  | Ticket      | ~15 days        |\n| > 1.25x   | 3d     | Info     | Slack       | ~24 days        |"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+# Chaos Mesh Experiment: Network Partition
+# Simulates network failures between services to test latency SLIs
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: nginx-nodejs-partition
+  namespace: sre-chaos
+spec:
+  action: partition
+  mode: all
+  selector:
+    namespaces:
+      - sre-platform
+    labelSelectors:
+      app: nginx
+  direction: both
+  target:
+    mode: all
+    selector:
+      namespaces:
+        - sre-platform
+      labelSelectors:
+        app: nodejs-api
+  duration: "3m"
+  scheduler:
+    cron: "@every 24h"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: nodejs-postgres-partition
+  namespace: sre-chaos
+spec:
+  action: partition
+  mode: all
+  selector:
+    namespaces:
+      - sre-platform
+    labelSelectors:
+      app: nodejs-api
+  direction: both
+  target:
+    mode: all
+    selector:
+      namespaces:
+        - sre-platform
+      labelSelectors:
+        app: postgres
+  duration: "2m"
+  scheduler:
+    cron: "@every 36h"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: nginx-latency-injection
+  namespace: sre-chaos
+spec:
+  action: delay
+  mode: all
+  selector:
+    namespaces:
+      - sre-platform
+    labelSelectors:
+      app: nginx
+  delay:
+    latency: "500ms"
+    jitter: "100ms"
+    correlation: "50"
+  duration: "5m"
+  scheduler:
+    cron: "@every 12h"

@@ -1,0 +1,247 @@
+# =============================================================================
+# Multi-Window Multi-Burn-Rate Alerts
+# Google SRE Workbook Chapter 5 — Alerting on Burn Rate
+#
+# Architecture:
+#   Fast Burn (1h window, 14.4x burn rate) → Page (critical)
+#   Fast Burn (6h window, 6x burn rate)     → Page (critical)
+#   Slow Burn (6h window, 2x burn rate)     → Ticket (warning)
+#   Slow Burn (3d window, 1.25x burn rate)  → Ticket (info)
+# =============================================================================
+
+groups:
+  - name: slo_burn_rate_alerts
+    interval: 30s
+
+    rules:
+      # -----------------------------------------------------------------------
+      # NGINX Success Rate SLO — 99.9%
+      # Error budget: 0.1% = ~4m 19s over 30d
+      # -----------------------------------------------------------------------
+
+      # FAST BURN - Page (1h window, burn rate 14.4x)
+      # Budget exhausted in ~2 days (48h / 14.4 = 3.3h lookahead)
+      - alert: NginxSuccessRateFastBurnPage
+        expr: |
+          (
+            slo:nginx_request_success_rate:burn_rate_1h > 14.4
+          )
+          and ignoring(labels)
+          (
+            slo:nginx_request_success_rate:burn_rate_5m > 14.4
+          )
+        for: 2m
+        labels:
+          severity: critical
+          team: platform-sre
+          slo: nginx-request-success-rate
+        annotations:
+          summary: "Nginx success rate is burning budget at 14.4x (fast burn)"
+          description: |
+            Error budget for Nginx 99.9% SLO is being consumed at {{ $value | humanize }}x the allowable rate.
+            Estimated time to exhaustion: {{ printf "%.1f" (div 48 (printf "%.0f" $value | int)) }} hours.
+            Action: Investigate immediately — check Nginx pods, upstream targets, and ingress config.
+
+      # FAST BURN - Page (6h window, burn rate 6x)
+      # Budget exhausted in ~8 days
+      - alert: NginxSuccessRateFastBurnWarning
+        expr: |
+          (
+            slo:nginx_request_success_rate:burn_rate_6h > 6
+          )
+          and ignoring(labels)
+          (
+            slo:nginx_request_success_rate:burn_rate_30m > 6
+          )
+        for: 5m
+        labels:
+          severity: critical
+          team: platform-sre
+          slo: nginx-request-success-rate
+        annotations:
+          summary: "Nginx success rate burning at 6x (fast burn — extended window)"
+          description: |
+            Nginx success rate burn rate is {{ $value | humanize }}x over a 6-hour window.
+            Estimated time to exhaustion: {{ printf "%.1f" (div 48 (printf "%.0f" $value | int)) }} hours.
+
+      # SLOW BURN - Ticket (6h window, burn rate 2x)
+      - alert: NginxSuccessRateSlowBurnTicket
+        expr: |
+          (
+            slo:nginx_request_success_rate:burn_rate_6h > 2
+          )
+          and ignoring(labels)
+          (
+            slo:nginx_request_success_rate:burn_rate_30m > 2
+          )
+        for: 15m
+        labels:
+          severity: warning
+          team: platform-sre
+          slo: nginx-request-success-rate
+        annotations:
+          summary: "Nginx success rate burning at 2x (slow burn)"
+          description: |
+            Nginx success rate burn rate is {{ $value | humanize }}x.
+            Error budget will be exhausted in {{ printf "%.1f" (div 48 (printf "%.0f" $value | int)) }} days.
+            Action: Create ticket and investigate during business hours.
+
+      # SLOW BURN - Info (3d window, burn rate 1.25x)
+      - alert: NginxSuccessRateSlowBurnInfo
+        expr: |
+          (
+            sum(rate(nginx_http_requests_total{status!~"5.."}[3d]))
+            /
+            sum(rate(nginx_http_requests_total[3d]))
+          ) < 0.99875
+        for: 30m
+        labels:
+          severity: info
+          team: platform-sre
+          slo: nginx-request-success-rate
+        annotations:
+          summary: "Nginx success rate trending below SLO (3d window)"
+          description: |
+            Nginx success rate over 3 days is {{ $value | humanize }}.
+            SLO target is 99.9%. Monitor closely.
+
+      # -----------------------------------------------------------------------
+      # Node.js API Success Rate SLO — 99.95%
+      # Error budget: 0.05% = ~2m 10s over 30d
+      # -----------------------------------------------------------------------
+
+      # FAST BURN - Page
+      - alert: NodejsSuccessRateFastBurnPage
+        expr: |
+          (
+            slo:nodejs_request_success_rate:burn_rate_1h > 14.4
+          )
+          and ignoring(labels)
+          (
+            slo:nodejs_request_success_rate:burn_rate_5m > 14.4
+          )
+        for: 2m
+        labels:
+          severity: critical
+          team: platform-sre
+          slo: nodejs-request-success-rate
+        annotations:
+          summary: "Node.js API success rate burning at 14.4x (fast burn)"
+          description: |
+            Node.js API error budget (99.95% SLO) consumed at {{ $value | humanize }}x.
+            Estimated time to exhaustion: {{ printf "%.1f" (div 48 (printf "%.0f" $value | int)) }} hours.
+
+      # FAST BURN - Page (6h)
+      - alert: NodejsSuccessRateFastBurnWarning
+        expr: |
+          (
+            slo:nodejs_request_success_rate:burn_rate_6h > 6
+          )
+          and ignoring(labels)
+          (
+            slo:nodejs_request_success_rate:burn_rate_30m > 6
+          )
+        for: 5m
+        labels:
+          severity: critical
+          team: platform-sre
+          slo: nodejs-request-success-rate
+        annotations:
+          summary: "Node.js API success rate burning at 6x (fast burn — extended)"
+          description: |
+            Node.js API burn rate is {{ $value | humanize }}x over 6 hours.
+
+      # SLOW BURN - Ticket
+      - alert: NodejsSuccessRateSlowBurnTicket
+        expr: |
+          (
+            slo:nodejs_request_success_rate:burn_rate_6h > 2
+          )
+          and ignoring(labels)
+          (
+            slo:nodejs_request_success_rate:burn_rate_30m > 2
+          )
+        for: 15m
+        labels:
+          severity: warning
+          team: platform-sre
+          slo: nodejs-request-success-rate
+        annotations:
+          summary: "Node.js API success rate burning at 2x (slow burn)"
+          description: |
+            Node.js API burn rate is {{ $value | humanize }}x.
+            Create ticket to investigate degraded performance.
+
+      # SLOW BURN - Info
+      - alert: NodejsSuccessRateSlowBurnInfo
+        expr: |
+          (
+            sum(rate(http_requests_total{status_code=~"2.."}[3d]))
+            /
+            sum(rate(http_requests_total[3d]))
+          ) < 0.9990
+        for: 30m
+        labels:
+          severity: info
+          team: platform-sre
+          slo: nodejs-request-success-rate
+        annotations:
+          summary: "Node.js API success rate approaching SLO threshold (3d window)"
+          description: |
+            Success rate over 3 days: {{ $value | humanize }}.
+            SLO target: 99.95%.
+
+      # -----------------------------------------------------------------------
+      # Error Budget Depletion Alerts
+      # -----------------------------------------------------------------------
+
+      - alert: ErrorBudgetDepletedNginx
+        expr: |
+          slo:nginx_request_success_rate:error_budget_remaining_ratio < 0.1
+        for: 5m
+        labels:
+          severity: warning
+          team: platform-sre
+          slo: nginx-request-success-rate
+        annotations:
+          summary: "Nginx error budget below 10% — deploy freeze active"
+          description: |
+            Only {{ mul (mul $value 100) 1 | humanize }}% of Nginx error budget remains.
+            Per error budget policy: deploys are frozen. Begin incident triage.
+
+      - alert: ErrorBudgetExhaustedNginx
+        expr: |
+          slo:nginx_request_success_rate:error_budget_remaining_ratio <= 0
+        for: 1m
+        labels:
+          severity: critical
+          team: platform-sre
+          slo: nginx-request-success-rate
+        annotations:
+          summary: "Nginx error budget exhausted!"
+          description: "Nginx SLO (99.9%) error budget is fully consumed. MTD review required."
+
+      - alert: ErrorBudgetDepletedNodejs
+        expr: |
+          slo:nodejs_request_success_rate:error_budget_remaining_ratio < 0.1
+        for: 5m
+        labels:
+          severity: warning
+          team: platform-sre
+          slo: nodejs-request-success-rate
+        annotations:
+          summary: "Node.js error budget below 10% — deploy freeze active"
+          description: |
+            Only {{ mul (mul $value 100) 1 | humanize }}% of Node.js error budget remains.
+
+      - alert: ErrorBudgetExhaustedNodejs
+        expr: |
+          slo:nodejs_request_success_rate:error_budget_remaining_ratio <= 0
+        for: 1m
+        labels:
+          severity: critical
+          team: platform-sre
+          slo: nodejs-request-success-rate
+        annotations:
+          summary: "Node.js API error budget exhausted!"
+          description: "Node.js SLO (99.95%) error budget is fully consumed. MTD review required."

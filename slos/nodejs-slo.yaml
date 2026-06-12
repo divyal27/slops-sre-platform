@@ -1,0 +1,111 @@
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: nodejs-request-success-rate
+  displayName: Node.js API Success Rate
+  labels:
+    tier: backend
+    service: nodejs-api
+    team: platform-sre
+spec:
+  description: 99.95% of API requests return HTTP 2xx
+  service: nodejs-api
+  indicator:
+    metadata:
+      name: nodejs-success-rate
+    spec:
+      thresholdMetric:
+        source: prometheus
+        queryType: promql
+        query:
+          promql:
+            group: http
+            expr: |
+              (
+                sum(rate(http_requests_total{status_code=~"2.."}[5m]))
+                /
+                sum(rate(http_requests_total[5m]))
+              ) * 100
+  timeWindow:
+    - duration: 30d
+      isRolling: true
+  budgetingMethod: Occurrences
+  objectives:
+    - displayName: "99.95% Success"
+      target: 99.95
+      operator: gte
+      value: 1
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: nodejs-p99-latency
+  displayName: Node.js API p99 Latency
+  labels:
+    tier: backend
+    service: nodejs-api
+    team: platform-sre
+spec:
+  description: 99% of API requests complete under 200ms
+  service: nodejs-api
+  indicator:
+    metadata:
+      name: nodejs-p99-latency
+    spec:
+      thresholdMetric:
+        source: prometheus
+        queryType: promql
+        query:
+          promql:
+            group: http
+            expr: |
+              histogram_quantile(0.99,
+                sum(rate(http_request_duration_seconds_bucket[5m])) by (le)
+              ) * 1000
+  timeWindow:
+    - duration: 30d
+      isRolling: true
+  budgetingMethod: Occurrences
+  objectives:
+    - displayName: "p99 < 200ms"
+      target: 200
+      operator: lte
+      value: 1
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: nodejs-error-rate
+  displayName: Node.js API Error Rate
+  labels:
+    tier: backend
+    service: nodejs-api
+    team: platform-sre
+spec:
+  description: Less than 0.1% of API requests result in errors
+  service: nodejs-api
+  indicator:
+    metadata:
+      name: nodejs-error-rate
+    spec:
+      thresholdMetric:
+        source: prometheus
+        queryType: promql
+        query:
+          promql:
+            group: http
+            expr: |
+              (
+                sum(rate(http_requests_total{status_code=~"5.."}[5m]))
+                /
+                sum(rate(http_requests_total[5m]))
+              ) * 100
+  timeWindow:
+    - duration: 30d
+      isRolling: true
+  budgetingMethod: Occurrences
+  objectives:
+    - displayName: "Error Rate < 0.1%"
+      target: 0.1
+      operator: lte
+      value: 1

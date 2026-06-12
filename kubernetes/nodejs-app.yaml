@@ -1,0 +1,129 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nodejs-api
+  namespace: sre-platform
+  labels:
+    app: nodejs-api
+    tier: backend
+    service: nodejs-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nodejs-api
+  template:
+    metadata:
+      labels:
+        app: nodejs-api
+        tier: backend
+        service: nodejs-api
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3000"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: nodejs-api
+          image: node:18-alpine
+          command:
+            - /bin/sh
+            - -c
+            - |
+              cat <<'SCRIPT' > /tmp/server.js
+              const http = require('http');
+              const prometheus = require('prom-client');
+
+              const httpRequestDuration = new prometheus.Histogram({
+                name: 'http_request_duration_seconds',
+                help: 'Duration of HTTP requests in seconds',
+                buckets: [0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5],
+                labelNames: ['method', 'route', 'status_code']
+              });
+
+              const httpRequestsTotal = new prometheus.Counter({
+                name: 'http_requests_total',
+                help: 'Total number of HTTP requests',
+                labelNames: ['method', 'route', 'status_code']
+              });
+
+              const server = http.createServer((req, res) => {
+                const end = httpRequestDuration.startTimer();
+                const path = req.url;
+
+                // Simulate DB query delay
+                setTimeout(() => {
+                  const status = Math.random() < 0.995 ? 200 : 500;
+                  res.writeHead(status, { 'Content-Type': 'application/json' });
+                  res.end(JSON.stringify({ status: status === 200 ? 'ok' : 'error', path }));
+
+                  httpRequestsTotal.inc({ method: req.method, route: path, status_code: status });
+                  end({ method: req.method, route: path, status_code: status });
+                }, Math.random() * 100);
+              });
+
+              server.listen(3000, () => console.log('API running on :3000'));
+
+              // Metrics endpoint
+              const metricsServer = http.createServer(async (req, res) => {
+                if (req.url === '/metrics') {
+                  res.writeHead(200, { 'Content-Type': prometheus.register.contentType });
+                  res.end(await prometheus.register.metrics());
+                }
+              });
+              metricsServer.listen(3001, () => console.log('Metrics on :3001'));
+              SCRIPT
+              npm install prom-client && node /tmp/server.js
+          ports:
+            - containerPort: 3000
+              name: http
+            - containerPort: 3001
+              name: metrics
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 1
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          env:
+            - name: DB_HOST
+              value: "postgres-service"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_NAME
+              value: "sre_platform"
+            - name: NODE_ENV
+              value: "production"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nodejs-service
+  namespace: sre-platform
+  labels:
+    app: nodejs-api
+    tier: backend
+spec:
+  selector:
+    app: nodejs-api
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+    - name: metrics
+      port: 3001
+      targetPort: 3001
+  type: ClusterIP

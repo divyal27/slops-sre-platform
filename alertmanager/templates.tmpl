@@ -1,0 +1,36 @@
+{{/* Slack Templates */}}
+{{ define "slack.title" -}}
+[{{ .Status | toUpper }}] {{ .GroupLabels.alertname }}
+{{- end }}
+
+{{ define "slack.text" -}}
+*SLO:* {{ .GroupLabels.slo }}
+*Severity:* {{ .GroupLabels.severity }}
+*Summary:* {{ .CommonAnnotations.summary }}
+*Description:* {{ .CommonAnnotations.description }}
+
+{{ range .Alerts }}
+  • *Value:* {{ .Annotations.value | default "N/A" }}
+  • *Starts At:* {{ .StartsAt.Format "Jan 02 15:04:05 UTC" }}
+  • *Generator:* {{ .GeneratorURL }}
+{{ end }}
+
+*Dashboard:* https://grafana.example.com/d/slo-dashboard
+*Runbook:* https://github.com/your-org/slo-reliability-framework/tree/main/docs/runbooks
+{{- end }}
+
+{{/* PagerDuty Templates */}}
+{{ define "pd.description" -}}
+[{{ .Status | toUpper }}] {{ .GroupLabels.alertname }} — {{ .CommonAnnotations.summary }}
+{{- end }}
+
+{{ define "pd.details" -}}
+{
+  "slo": "{{ .GroupLabels.slo }}",
+  "severity": "{{ .GroupLabels.severity }}",
+  "alert": "{{ .GroupLabels.alertname }}",
+  "description": "{{ .CommonAnnotations.description }}",
+  "grafana_dashboard": "https://grafana.example.com/d/slo-dashboard",
+  "runbook": "https://github.com/your-org/slo-reliability-framework/tree/main/docs/runbooks"
+}
+{{- end }}

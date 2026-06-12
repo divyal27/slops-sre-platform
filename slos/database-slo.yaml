@@ -1,0 +1,73 @@
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: postgres-availability
+  displayName: Postgres Database Availability
+  labels:
+    tier: data
+    service: postgres
+    team: platform-sre
+spec:
+  description: 99.99% database uptime measured by query success rate
+  service: postgres
+  indicator:
+    metadata:
+      name: postgres-availability
+    spec:
+      thresholdMetric:
+        source: prometheus
+        queryType: promql
+        query:
+          promql:
+            group: database
+            expr: |
+              (
+                sum(rate(pg_stat_database_tup_fetched[5m]) + rate(pg_stat_database_tup_inserted[5m]) + rate(pg_stat_database_tup_updated[5m]) + rate(pg_stat_database_tup_deleted[5m]))
+                /
+                (sum(rate(pg_stat_database_tup_fetched[5m]) + rate(pg_stat_database_tup_inserted[5m]) + rate(pg_stat_database_tup_updated[5m]) + rate(pg_stat_database_tup_deleted[5m])) + sum(rate(pg_stat_database_conflicts[5m])))
+              ) * 100
+  timeWindow:
+    - duration: 30d
+      isRolling: true
+  budgetingMethod: Occurrences
+  objectives:
+    - displayName: "99.99% Availability"
+      target: 99.99
+      operator: gte
+      value: 1
+---
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: postgres-query-latency
+  displayName: Postgres Query Latency
+  labels:
+    tier: data
+    service: postgres
+    team: platform-sre
+spec:
+  description: 99% of queries complete under 100ms
+  service: postgres
+  indicator:
+    metadata:
+      name: postgres-query-latency
+    spec:
+      thresholdMetric:
+        source: prometheus
+        queryType: promql
+        query:
+          promql:
+            group: database
+            expr: |
+              histogram_quantile(0.99,
+                sum(rate(pg_stat_activity_wait_duration_seconds_bucket[5m])) by (le)
+              ) * 1000
+  timeWindow:
+    - duration: 30d
+      isRolling: true
+  budgetingMethod: Occurrences
+  objectives:
+    - displayName: "p99 < 100ms"
+      target: 100
+      operator: lte
+      value: 1

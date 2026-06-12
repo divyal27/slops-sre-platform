@@ -1,0 +1,72 @@
+# Chaos Mesh Experiment: Pod Failure
+# Simulates random pod crashes to test error budget burn alerting
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: nginx-pod-failure-5min
+  namespace: sre-chaos
+spec:
+  action: pod-failure
+  mode: one
+  duration: "5m"
+  selector:
+    namespaces:
+      - sre-platform
+    labelSelectors:
+      app: nginx
+  scheduler:
+    cron: "@every 24h"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: nodejs-pod-failure-2min
+  namespace: sre-chaos
+spec:
+  action: pod-failure
+  mode: one
+  duration: "2m"
+  selector:
+    namespaces:
+      - sre-platform
+    labelSelectors:
+      app: nodejs-api
+  scheduler:
+    cron: "@every 12h"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: nodejs-pod-kill-burst
+  namespace: sre-chaos
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces:
+      - sre-platform
+    labelSelectors:
+      app: nodejs-api
+  scheduler:
+    cron: "@every 6h"
+  duration: "0"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Schedule
+metadata:
+  name: scheduled-pod-chaos
+  namespace: sre-chaos
+spec:
+  schedule: "@every 4h"
+  type: PodChaos
+  historyLimit: 5
+  concurrencyPolicy: Forbid
+  podChaos:
+    action: pod-failure
+    mode: one
+    duration: "30s"
+    selector:
+      namespaces:
+        - sre-platform
+      labelSelectors:
+        app: nginx

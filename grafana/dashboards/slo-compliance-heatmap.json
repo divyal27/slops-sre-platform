@@ -1,0 +1,135 @@
+{
+  "title": "SLO — Compliance & Reliability Report",
+  "uid": "slo-compliance",
+  "version": 1,
+  "timezone": "utc",
+  "editable": true,
+  "refresh": "5m",
+  "time": { "from": "now-30d", "to": "now" },
+  "panels": [
+    {
+      "title": "SLO Compliance % — Daily View (30 days)",
+      "type": "heatmap",
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "avg_over_time(sli:nginx_request_success_rate:ratio_rate5m[1d]) * 100",
+          "legendFormat": "Nginx 99.9% target"
+        },
+        {
+          "expr": "avg_over_time(sli:nodejs_request_success_rate:ratio_rate5m[1d]) * 100",
+          "legendFormat": "Node.js 99.95% target"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 99,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": 99 },
+              { "color": "orange", "value": 99.5 },
+              { "color": "yellow", "value": 99.9 },
+              { "color": "green", "value": 99.99 }
+            ]
+          }
+        }
+      },
+      "heatmap": {
+        "yBucketNumber": 10,
+        "dataFormat": "timeseries",
+        "reverseYBuckets": false
+      }
+    },
+    {
+      "title": "Weekly SLO Compliance (Last 4 Weeks)",
+      "type": "barchart",
+      "gridPos": { "h": 10, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "avg_over_time(sli:nginx_request_success_rate:ratio_rate5m[1w]) * 100",
+          "legendFormat": "Nginx"
+        },
+        {
+          "expr": "avg_over_time(sli:nodejs_request_success_rate:ratio_rate5m[1w]) * 100",
+          "legendFormat": "Node.js API"
+        },
+        {
+          "expr": "avg_over_time(sli:postgres_availability:ratio_rate5m[1w]) * 100",
+          "legendFormat": "Postgres"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 99,
+          "max": 100
+        }
+      },
+      "options": {
+        "orientation": "auto",
+        "groupWidth": 70,
+        "showValue": "always"
+      }
+    },
+    {
+      "title": "Error Budget Burn Events (Last 30d)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 10 },
+      "targets": [
+        {
+          "expr": "count_over_time((ALERTS{alertname=~\"ErrorBudget.*\", severity=~\"critical|warning\"})[1d:5m])",
+          "legendFormat": "Error Budget Alerts"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom" }
+      }
+    },
+    {
+      "title": "p99 Latency Trend (7d)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 18 },
+      "targets": [
+        {
+          "expr": "sli:nginx_p99_latency:milliseconds",
+          "legendFormat": "Nginx p99"
+        },
+        {
+          "expr": "sli:nodejs_p99_latency:milliseconds",
+          "legendFormat": "Node.js p99"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": 0 },
+              { "color": "yellow", "value": 200 },
+              { "color": "red", "value": 500 }
+            ]
+          }
+        }
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom" }
+      }
+    },
+    {
+      "title": "Reliability Dashboard Summary",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 24, "x": 0, "y": 26 },
+      "targets": [],
+      "description": "SLO Compliance Report — Auto-generated weekly. Refresh for latest data. Deploy freeze activates at <10% error budget."
+    }
+  ]
+}

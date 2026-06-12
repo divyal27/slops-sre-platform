@@ -1,0 +1,62 @@
+# Chaos Mesh Experiment: CPU Stress
+# Simulates CPU resource exhaustion to test p99 latency SLIs
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: nodejs-cpu-stress
+  namespace: sre-chaos
+spec:
+  mode: one
+  selector:
+    namespaces:
+      - sre-platform
+    labelSelectors:
+      app: nodejs-api
+  stressors:
+    cpu:
+      workers: 2
+      load: 80
+  duration: "3m"
+  scheduler:
+    cron: "@every 8h"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: nginx-memory-stress
+  namespace: sre-chaos
+spec:
+  mode: one
+  selector:
+    namespaces:
+      - sre-platform
+    labelSelectors:
+      app: nginx
+  stressors:
+    memory:
+      workers: 1
+      size: "256MB"
+  duration: "2m"
+  scheduler:
+    cron: "@every 12h"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: IOChaos
+metadata:
+  name: postgres-io-delay
+  namespace: sre-chaos
+spec:
+  action: latency
+  mode: one
+  selector:
+    namespaces:
+      - sre-platform
+    labelSelectors:
+      app: postgres
+  volumePath: /var/lib/postgresql/data
+  path: "/var/lib/postgresql/data/*"
+  delay: "100ms"
+  percent: 50
+  duration: "2m"
+  scheduler:
+    cron: "@every 48h"

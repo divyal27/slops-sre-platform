@@ -1,0 +1,179 @@
+{
+  "title": "SLO — Error Budget Dashboard",
+  "uid": "slo-error-budget",
+  "version": 1,
+  "timezone": "utc",
+  "editable": true,
+  "refresh": "30s",
+  "time": { "from": "now-7d", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "slo",
+        "type": "query",
+        "query": "label_values(slo:nginx_request_success_rate:error_budget_remaining_ratio, slo)",
+        "refresh": 1,
+        "includeAll": true,
+        "multi": true
+      }
+    ]
+  },
+  "panels": [
+    {
+      "title": "Error Budget Remaining (%)",
+      "type": "gauge",
+      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "slo:nginx_request_success_rate:error_budget_remaining_ratio * 100",
+          "legendFormat": "Nginx 99.9%"
+        },
+        {
+          "expr": "slo:nodejs_request_success_rate:error_budget_remaining_ratio * 100",
+          "legendFormat": "Node.js 99.95%"
+        },
+        {
+          "expr": "slo:postgres_availability:error_budget_remaining_ratio * 100",
+          "legendFormat": "Postgres 99.99%"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": 0 },
+              { "color": "orange", "value": 10 },
+              { "color": "yellow", "value": 30 },
+              { "color": "green", "value": 50 }
+            ]
+          },
+          "unit": "percent"
+        }
+      }
+    },
+    {
+      "title": "Error Budget Over Time",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 18, "x": 6, "y": 0 },
+      "targets": [
+        {
+          "expr": "slo:nginx_request_success_rate:error_budget_remaining_ratio * 100",
+          "legendFormat": "Nginx 99.9%"
+        },
+        {
+          "expr": "slo:nodejs_request_success_rate:error_budget_remaining_ratio * 100",
+          "legendFormat": "Node.js 99.95%"
+        },
+        {
+          "expr": "slo:postgres_availability:error_budget_remaining_ratio * 100",
+          "legendFormat": "Postgres 99.99%"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": 0 },
+              { "color": "orange", "value": 10 },
+              { "color": "yellow", "value": 30 },
+              { "color": "green", "value": 50 }
+            ]
+          },
+          "unit": "percent"
+        }
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom" }
+      }
+    },
+    {
+      "title": "Error Budget Remaining (seconds)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "slo:nginx_request_success_rate:error_budget_remaining_seconds",
+          "legendFormat": "Nginx"
+        },
+        {
+          "expr": "slo:nodejs_request_success_rate:error_budget_remaining_seconds",
+          "legendFormat": "Node.js"
+        },
+        {
+          "expr": "slo:postgres_availability:error_budget_remaining_seconds",
+          "legendFormat": "Postgres"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": 0 },
+              { "color": "orange", "value": 259200 },
+              { "color": "yellow", "value": 777600 },
+              { "color": "green", "value": 1296000 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Budget Consumption Rate (burn rate)",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 18, "x": 6, "y": 8 },
+      "targets": [
+        {
+          "expr": "slo:nginx_request_success_rate:burn_rate_5m",
+          "legendFormat": "Nginx 5m"
+        },
+        {
+          "expr": "slo:nginx_request_success_rate:burn_rate_1h",
+          "legendFormat": "Nginx 1h"
+        },
+        {
+          "expr": "slo:nginx_request_success_rate:burn_rate_6h",
+          "legendFormat": "Nginx 6h"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": 0 },
+              { "color": "yellow", "value": 2 },
+              { "color": "orange", "value": 6 },
+              { "color": "red", "value": 14.4 }
+            ]
+          },
+          "unit": "none"
+        }
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom" }
+      }
+    },
+    {
+      "title": "Alert History (last 7d)",
+      "type": "table",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 14 },
+      "targets": [
+        {
+          "expr": "ALERTS{alertname=~\"ErrorBudget.*|.*BurnRate.*\"}",
+          "legendFormat": ""
+        }
+      ],
+      "transformations": [
+        { "id": "groupBy", "options": { "fields": { "alertname": { "aggregations": [] }, "severity": { "aggregations": [] }, "slo": { "aggregations": [] } } } }
+      ]
+    }
+  ]
+}
